@@ -17,4 +17,6 @@ public class FriendListResponseDto {
     private String companyName;
     private String imageUrl;
     private LocalDateTime friendSince;
+    // 근무 상태 이름 (근무중/퇴근/휴가/병가/퇴사)
+    private String userStatus;
 }

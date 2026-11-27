@@ -37,6 +37,8 @@ public class AdminCartServiceImpl implements AdminCartService{
     private final ProductRepository productRepository;
     private final CompanyRepository companyRepository;
     private final AlarmService alarmService;
+    private final com.springboot.bizconnect.domain.connection.service.ConnectionService connectionService;
+    private final com.springboot.bizconnect.domain.connection.repository.CompanyConnectionRepository connectionRepository;
    
     
 	@Override
@@ -49,6 +51,9 @@ public class AdminCartServiceImpl implements AdminCartService{
 		Company supplierCompany = companyRepository.findById(supplierCompanyNo)
 				.orElseThrow(() -> new RuntimeException("공급사 정보를 찾을 수 없습니다."));
 
+		// 거래처 연결(APPROVED)이 있는 구매사에만 배정 가능
+		connectionService.requireApproved(requestDto.getBuyerCompanyNo(), supplierCompanyNo);
+
 		Company company = companyRepository.findById(requestDto.getBuyerCompanyNo())
 	            .orElseThrow(() -> new RuntimeException("존재하지 않는 회사입니다."));
 
@@ -56,7 +61,8 @@ public class AdminCartServiceImpl implements AdminCartService{
 	    List<String> productNamesList = new ArrayList<>(); // 변수명 소문자로 권장
 
 	    for (Long pNo : requestDto.getProductNo()) {
-	        Product product = productRepository.findById(pNo)
+	        // 삭제된 상품은 배정 불가
+	        Product product = productRepository.findByProductNoAndIsDeletedFalse(pNo)
 	                .orElseThrow(() -> new RuntimeException("상품을 찾을 수 없습니다."));
 
 	        Long statusNo = product.getProductStatus().getProductStatusNo();
@@ -109,7 +115,8 @@ public class AdminCartServiceImpl implements AdminCartService{
 
 		PageRequest pageRequest = PageRequest.of(requestDto.getPage(), requestDto.getSize());
 
-		return companyProductCartRepository.findDistinctBuyersBySupplier(supplierCompanyNo, pageRequest)
+		// 기존: 상품이 배정된 구매사만 → 수락했지만 아직 배정 전인 거래처가 안 보였음
+		return connectionRepository.findBuyers(supplierCompanyNo, com.springboot.bizconnect.enums.ApprovalStatus.APPROVED, pageRequest)
 				.map(company -> ProductAdminCartListResponseDto.builder()
 						.buyerCompanyNo(company.getCompanyNo())
 						.buyerCompanyName(company.getName())
@@ -128,7 +135,7 @@ public class AdminCartServiceImpl implements AdminCartService{
 
 
 
-		return companyProductCartRepository.findByNo_SupplierCompanyNoAndNo_BuyerCompanyNo(supplierCompanyNo, buyerCompanyNo, pageRequest)
+		return companyProductCartRepository.findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndProduct_IsDeletedFalse(supplierCompanyNo, buyerCompanyNo, pageRequest)
 				.map(cart -> CompanyProductListResponseDto.builder()
 						.productNo(cart.getProduct().getProductNo())
 						.name(cart.getProduct().getName())

@@ -19,5 +19,9 @@ public interface UserService {
     String ChangePassword(CustomUserDetails userDetails);
     String deleteAccount(CustomUserDetails userDetails);
     ProfileImageResponseDto uploadProfileImage(CustomUserDetails userDetails, MultipartFile image);
+    java.util.List<com.springboot.bizconnect.domain.user.dto.status.UserStatusDto> getSelectableStatuses();
+
+    com.springboot.bizconnect.domain.user.dto.status.UserStatusDto updateStatus(CustomUserDetails userDetails, Long userStatusNo);
+
     UserProfileResponseDto getProfile(@AuthenticationPrincipal CustomUserDetails userDetails);
 }

@@ -11,6 +11,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.Date;
+
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
@@ -32,7 +34,8 @@ public class AuthServiceImpl implements AuthService {
         String accessToken = jwtTokenProvider.createAccessToken(user.getEmail(), user.getRole().getName());
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), user.getRole().getName());
 
-        refreshTokenService.saveRefreshToken(user.getEmail(), refreshToken);
+        refreshTokenService.saveRefreshToken(user.getEmail(), refreshToken,
+                jwtTokenProvider.getExpiration(refreshToken).getTime() - System.currentTimeMillis());
 
         return LoginResponseDto.builder()
                 .accessToken(accessToken)
@@ -62,10 +65,12 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
         String newAccessToken = jwtTokenProvider.createAccessToken(user.getEmail(), user.getRole().getName());
-        String newRefreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), user.getRole().getName());
+        // 새 refresh 토큰도 기존 토큰과 같은 시각에 만료 (로그인 후 최대 1일, 이후에는 다시 로그인해야 함)
+        Date expiresAt = jwtTokenProvider.getExpiration(refreshToken);
+        String newRefreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), user.getRole().getName(), expiresAt);
 
         // new Refresh 토큰 redis에 저장
-        refreshTokenService.saveRefreshToken(email, newRefreshToken);
+        refreshTokenService.saveRefreshToken(email, newRefreshToken, expiresAt.getTime() - System.currentTimeMillis());
 
         return LoginResponseDto.builder()
                 .accessToken(newAccessToken)

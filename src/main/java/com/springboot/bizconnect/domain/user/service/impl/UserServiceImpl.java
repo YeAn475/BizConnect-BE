@@ -16,6 +16,9 @@ import com.springboot.bizconnect.domain.user.repository.PositionRepository;
 import com.springboot.bizconnect.domain.user.repository.RoleRepository;
 import com.springboot.bizconnect.domain.user.repository.UserRepository;
 import com.springboot.bizconnect.domain.user.repository.UserStatusRepository;
+import com.springboot.bizconnect.domain.user.UserStatusCodes;
+import java.util.List;
+import com.springboot.bizconnect.domain.user.dto.status.UserStatusDto;
 import com.springboot.bizconnect.domain.user.service.UserService;
 import com.springboot.bizconnect.entity.Company;
 import com.springboot.bizconnect.entity.Position;
@@ -133,6 +136,8 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new RuntimeException("회원정보가 없습니다."));
 
         user.setIsDeleted(true);
+        // 근무 상태도 "퇴사"로 (자정 초기화 대상에서 제외되고, 목록에 퇴사로 표시됨)
+        userStatusRepository.findById(UserStatusCodes.RESIGNED).ifPresent(user::setUserStatus);
 
         userRepository.save(user);
 
@@ -171,11 +176,15 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new RuntimeException("유저 정보가 존재하지 않습니다."));
 
         return UserProfileResponseDto.builder()
+                .userNo(user.getUserNo())
                 .name(user.getName())
                 .email(user.getEmail())
+                .companyNo(user.getCompany().getCompanyNo())
                 .companyName(user.getCompany().getName())
+                .roleNo(user.getRole().getRoleNo())
                 .roleName(user.getRole().getName())
                 .positionName(user.getPosition().getName())
+                .userStatusNo(user.getUserStatus().getUserStatusNo())
                 .userStatus(user.getUserStatus().getName())
                 .phoneNumber(user.getPhoneNumber())
                 .address(user.getAddress())
@@ -184,5 +193,30 @@ public class UserServiceImpl implements UserService {
                 .updatedAt(user.getUpdatedAt())
                 .isOpened(user.getIsOpen())
                 .build();
+    }
+
+    // ==================== 근무 상태 ====================
+
+    @Override
+    public List<UserStatusDto> getSelectableStatuses() {
+        return userStatusRepository.findByUserStatusNoNotOrderByUserStatusNoAsc(UserStatusCodes.RESIGNED).stream()
+                .map(UserStatusDto::from)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public UserStatusDto updateStatus(CustomUserDetails userDetails, Long userStatusNo) {
+        if (UserStatusCodes.RESIGNED == userStatusNo) {
+            throw new RuntimeException("선택할 수 없는 상태입니다.");
+        }
+        User user = userRepository.findById(userDetails.getUser().getUserNo())
+                .orElseThrow(() -> new RuntimeException("유저 정보가 존재하지 않습니다."));
+        UserStatus status = userStatusRepository.findById(userStatusNo)
+                .orElseThrow(() -> new RuntimeException("존재하지 않는 상태입니다."));
+
+        user.setUserStatus(status);
+        userRepository.save(user);
+        return UserStatusDto.from(status);
     }
 }

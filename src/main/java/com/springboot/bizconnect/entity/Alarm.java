@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -57,5 +58,12 @@ public class Alarm {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
+
+    // DB의 alarm_type 컬럼이 NOT NULL인데 타입을 지정하지 않고 저장하는 곳이 있어서
+    // (createAlarm, sendToCompanyAdmins, sendToBranchMembers, sendToUsers) insert가 실패했음
+    @PrePersist
+    void prePersist() {
+        if (alarmType == null) alarmType = AlarmType.GENERAL;
+    }
 
 }

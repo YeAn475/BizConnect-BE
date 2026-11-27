@@ -1,6 +1,7 @@
 package com.springboot.bizconnect.config;
 
 import com.springboot.bizconnect.domain.auth.jwt.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,7 +11,9 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -37,12 +40,20 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable) // .csrf(csrf -> csrf.disable()) 람다식 표현으로 수정
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                // 인증 실패(토큰 없음/만료) 시 기본값인 403 대신 401을 내려준다.
+                // 프론트는 401을 받아야 refresh 토큰으로 재발급을 시도할 수 있음.
+                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> {
+                    // 예외 발생 시 내부적으로 /error 로 포워딩되는데, 이 요청까지 막으면
+                    // 원래 에러(400/500)가 403으로 덮어써져서 프론트가 원인을 알 수 없게 됨
+                    auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                    auth.requestMatchers("/error").permitAll();
                     auth.requestMatchers("/api/auth/**").permitAll();
+                    // permitAll 규칙은 /api/user/** 보다 먼저 와야 함 (먼저 매칭된 규칙이 적용됨)
+                    auth.requestMatchers("/api/user/signup").permitAll();
+                    // 비밀번호 재설정은 관리자 초기화 방식(PUT /api/user/{userNo}/password/reset, 인증 필요)이라 permitAll 경로 없음
                     auth.requestMatchers("/api/user/**").authenticated();
                     auth.requestMatchers("/api/alarm/**").authenticated();
-                    auth.requestMatchers("/api/user/signup").permitAll();
-                    auth.requestMatchers("/api/user/password/reset").permitAll();
                     auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll();
                     auth.requestMatchers("/ws/**").permitAll();
                     auth.anyRequest().authenticated();

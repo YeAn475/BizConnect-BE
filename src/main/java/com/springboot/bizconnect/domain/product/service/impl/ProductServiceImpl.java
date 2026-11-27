@@ -1,7 +1,6 @@
 package com.springboot.bizconnect.domain.product.service.impl;
 
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
-import com.springboot.bizconnect.domain.company.repository.CompanyRepository;
 import com.springboot.bizconnect.domain.image.CloudinaryService;
 import com.springboot.bizconnect.domain.product.dto.create.CreateProductRequestDto;
 import com.springboot.bizconnect.domain.product.dto.create.CreateProductResponseDto;
@@ -10,6 +9,7 @@ import com.springboot.bizconnect.domain.product.dto.detail.ProductDetailResponse
 import com.springboot.bizconnect.domain.product.dto.image.ProductImageResponseDto;
 import com.springboot.bizconnect.domain.product.dto.list.ProductListRequestDto;
 import com.springboot.bizconnect.domain.product.dto.list.ProductListResponseDto;
+import com.springboot.bizconnect.domain.product.dto.update.UpdateProductRequestDto;
 import com.springboot.bizconnect.domain.product.repository.CategoryRepository;
 import com.springboot.bizconnect.domain.product.repository.ManufacturerRepository;
 import com.springboot.bizconnect.domain.product.repository.ProductRepository;
@@ -40,7 +40,6 @@ import java.util.List;
 public class ProductServiceImpl implements ProductService {
     private final UserRepository userRepository;
     private final UnitRepository unitRepository;
-	private final CompanyRepository companyRepository;
     private final CategoryRepository categoryRepository;
     private final ManufacturerRepository manufacturerRepository;
     private final ProductStatusRepository productStatusRepository;
@@ -48,7 +47,7 @@ public class ProductServiceImpl implements ProductService {
     private final CloudinaryService cloudinaryService;
 
     @Override
-    public CreateProductResponseDto createProduct(CustomUserDetails userDetails, CreateProductRequestDto requestDto) {
+    public CreateProductResponseDto createProduct(CustomUserDetails userDetails, CreateProductRequestDto requestDto, MultipartFile image) {
         // 권한 체크
         User user = userRepository.findById(userDetails.getUser().getUserNo())
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
@@ -58,9 +57,11 @@ public class ProductServiceImpl implements ProductService {
             throw new RuntimeException("권한이 없습니다.");
         }
 
+        // 상품은 항상 로그인한 사용자의 회사로 등록
+        // (기존: 요청의 companyName으로 회사를 찾아서 다른 회사 이름으로도 상품을 등록할 수 있었음)
+		Company company = user.getCompany();
+
         // 이름으로 각 마스터 데이터 조회
-		Company company = companyRepository.findByName(requestDto.getCompanyName())
-				.orElseThrow(() -> new RuntimeException("존재하지 않는 회사입니다: " + requestDto.getUnit()));
 
         Unit unit = unitRepository.findByName(requestDto.getUnit())
                 .orElseThrow(() -> new RuntimeException("존재하지 않는 단위입니다: " + requestDto.getUnit()));
@@ -89,14 +90,27 @@ public class ProductServiceImpl implements ProductService {
 
         productRepository.save(product);
 
-        return new CreateProductResponseDto(requestDto.getName() + " 상품이 등록 완료되었습니다.");
+        // 등록과 동시에 이미지가 첨부되었으면 Cloudinary에 업로드 후 바로 반영
+        if (image != null && !image.isEmpty()) {
+            String imageUrl = cloudinaryService.upload(image, "product");
+            product.setImageUrl(imageUrl);
+        }
+
+        return new CreateProductResponseDto(
+                requestDto.getName() + " 상품이 등록 완료되었습니다.",
+                product.getProductNo(),
+                product.getImageUrl()
+        );
     }
 
 	@Override
-	public List<ProductListResponseDto> getProductList(ProductListRequestDto requestDto) {
+	public List<ProductListResponseDto> getProductList(CustomUserDetails userDetails, ProductListRequestDto requestDto) {
 		PageRequest pageRequest = PageRequest.of(requestDto.getPage(), requestDto.getSize());
-		
-		return productRepository.findAll(pageRequest)
+		User user = findUser(userDetails);
+
+		// 기존: findAll → 다른 회사 상품과 삭제된 상품까지 전부 보였음
+		return productRepository.findByCompany_CompanyNoAndIsDeletedFalseOrderByProductNoDesc(
+						user.getCompany().getCompanyNo(), pageRequest)
 				.map(product -> ProductListResponseDto.builder()
 						.productNo(product.getProductNo())
 						.name(product.getName())
@@ -106,9 +120,13 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public ProductDetailResponseDto ProductDetail(ProductDetailRequestDto requestDto) {
-		Product product = productRepository.findById(requestDto.getProductNo())
+		Product product = productRepository.findByProductNoAndIsDeletedFalse(requestDto.getProductNo())
 				.orElseThrow(() -> new RuntimeException("상품을 찾을 수 없습니다."));
-		
+
+		return toDetail(product);
+	}
+
+	private ProductDetailResponseDto toDetail(Product product) {
 		return ProductDetailResponseDto.builder()
 				.productNo(product.getProductNo())
 				.unitName(product.getUnit().getName())
@@ -127,10 +145,9 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	@Transactional
-	public ProductImageResponseDto uploadProductImage(Long productNo, MultipartFile image) {
-		// 1. 상품 존재 확인
-	    Product product = productRepository.findById(productNo)
-	            .orElseThrow(() -> new RuntimeException("상품을 찾을 수 없습니다."));
+	public ProductImageResponseDto uploadProductImage(CustomUserDetails userDetails, Long productNo, MultipartFile image) {
+		// 1. 상품 존재 + 수정 권한 확인 (기존에는 아무나 다른 회사 상품 이미지를 바꿀 수 있었음)
+	    Product product = findEditableProduct(findUser(userDetails), productNo);
 
 	    // 2. 기존 이미지가 있으면 Cloudinary에서 삭제
 	    if (product.getImageUrl() != null && !product.getImageUrl().isEmpty()) {
@@ -147,5 +164,55 @@ public class ProductServiceImpl implements ProductService {
 	            .message("상품 이미지가 성공적으로 등록되었습니다.")
 	            .url(imageUrl)
 	            .build();
+	}
+
+	// ==================== 상품 수정 · 삭제 ====================
+
+	@Override
+	@Transactional
+	public ProductDetailResponseDto updateProduct(CustomUserDetails userDetails, Long productNo, UpdateProductRequestDto requestDto) {
+		Product product = findEditableProduct(findUser(userDetails), productNo);
+
+		product.setName(requestDto.getName().trim());
+		product.setUnit(unitRepository.findByName(requestDto.getUnit())
+				.orElseThrow(() -> new RuntimeException("존재하지 않는 단위입니다: " + requestDto.getUnit())));
+		product.setCategory(categoryRepository.findByName(requestDto.getCategory())
+				.orElseThrow(() -> new RuntimeException("존재하지 않는 카테고리입니다: " + requestDto.getCategory())));
+		product.setManufacturer(manufacturerRepository.findByName(requestDto.getManufacturer())
+				.orElseThrow(() -> new RuntimeException("존재하지 않는 제조사입니다: " + requestDto.getManufacturer())));
+		product.setProductStatus(productStatusRepository.findByName(requestDto.getProductStatus())
+				.orElseThrow(() -> new RuntimeException("존재하지 않는 상품 상태입니다: " + requestDto.getProductStatus())));
+		product.setContent(requestDto.getContent());
+		product.setPrice(requestDto.getPrice());
+		productRepository.flush();
+
+		return toDetail(product);
+	}
+
+	@Override
+	@Transactional
+	public void deleteProduct(CustomUserDetails userDetails, Long productNo) {
+		Product product = findEditableProduct(findUser(userDetails), productNo);
+		// 주문 이력(order_item)이 상품을 참조하므로 실제 삭제 대신 soft delete
+		// 삭제된 상품은 상품 목록·배정·구매사 카탈로그·발주에서 제외됨 (과거 주문 상세에는 그대로 표시)
+		product.setIsDeleted(true);
+	}
+
+	// 운영·개발관리자(3·4) + 우리 회사 상품 + 삭제되지 않은 상품만 수정 가능
+	private Product findEditableProduct(User user, Long productNo) {
+		if (!Arrays.asList(3L, 4L).contains(user.getRole().getRoleNo())) {
+			throw new RuntimeException("권한이 없습니다.");
+		}
+		Product product = productRepository.findByProductNoAndIsDeletedFalse(productNo)
+				.orElseThrow(() -> new RuntimeException("상품을 찾을 수 없습니다."));
+		if (!product.getCompany().getCompanyNo().equals(user.getCompany().getCompanyNo())) {
+			throw new RuntimeException("우리 회사 상품만 수정·삭제할 수 있습니다.");
+		}
+		return product;
+	}
+
+	private User findUser(CustomUserDetails userDetails) {
+		return userRepository.findById(userDetails.getUser().getUserNo())
+				.orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 	}
 }

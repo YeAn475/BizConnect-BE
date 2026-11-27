@@ -96,6 +96,12 @@ public class AlarmController {
         return ResponseEntity.ok(responseDtos);
     }
     // 알람 읽기
+    @GetMapping("/unread-count")
+    @Operation(summary = "안 읽은 알람 개수", description = "삭제되지 않은 알람 중 읽지 않은 알람 개수를 반환합니다.")
+    public ResponseEntity<Map<String, Long>> getUnreadCount(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(Map.of("count", alarmService.getUnreadCount(userDetails)));
+    }
+
     @PatchMapping("/read")
     @Operation(summary = "알람을 확인합니다.", description = "유저가 알림을 확인합니다.")
     @ApiResponses({

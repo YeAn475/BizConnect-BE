@@ -61,4 +61,9 @@ public class Product extends BaseEntity {
     @Column(name = "image_url")
     private String imageUrl;
 
+    // soft delete (주문 이력이 상품을 참조하므로 실제 삭제하지 않음)
+    @Builder.Default
+    @Column(name = "is_deleted", nullable = false)
+    private Boolean isDeleted = false;
+
 }

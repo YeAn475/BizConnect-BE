@@ -13,7 +13,6 @@ public class RefreshTokenService {
     private final RedisTemplate<String, String> redisTemplate;
     
     private static final String KEY_PREFIX = "RT:";
-    private static final long REFRESH_TOKEN_EXPIRATION = 60 * 60 * 24 * 7; // 7일
 
     /**
      * 직접 생성자를 작성하여 @Qualifier를 주입합니다.
@@ -23,10 +22,10 @@ public class RefreshTokenService {
         this.redisTemplate = redisTemplate;
     }
 
-    // refresh 토큰 저장
-    public void saveRefreshToken(String email, String refreshToken) {
+    // refresh 토큰 저장 (토큰의 남은 유효 시간만큼만 보관)
+    public void saveRefreshToken(String email, String refreshToken, long ttlMillis) {
         String key = KEY_PREFIX + email;
-        redisTemplate.opsForValue().set(key, refreshToken, REFRESH_TOKEN_EXPIRATION, TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(key, refreshToken, Math.max(ttlMillis, 1000L), TimeUnit.MILLISECONDS);
     }
 
     // refresh 토큰 조회

@@ -214,6 +214,21 @@ public class UserController {
         return ResponseEntity.ok(responseDto);
     }
 
+    @GetMapping("/statuses")
+    @Operation(summary = "근무 상태 목록", description = "사용자가 선택할 수 있는 근무 상태 (퇴사 제외)")
+    public ResponseEntity<java.util.List<com.springboot.bizconnect.domain.user.dto.status.UserStatusDto>> getStatuses() {
+        return ResponseEntity.ok(userService.getSelectableStatuses());
+    }
+
+    @PutMapping("/status")
+    @Operation(summary = "내 근무 상태 변경", description = "근무중/퇴근/휴가/병가 중 선택. 매일 자정에 퇴근으로 초기화됩니다.")
+    public ResponseEntity<com.springboot.bizconnect.domain.user.dto.status.UserStatusDto> updateStatus(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody @Valid com.springboot.bizconnect.domain.user.dto.status.UserStatusUpdateRequestDto requestDto
+    ) {
+        return ResponseEntity.ok(userService.updateStatus(userDetails, requestDto.getUserStatusNo()));
+    }
+
     @GetMapping("/profile")
     @Operation(summary = "프로필 조회", description = "본인의 프로필을 조회합니다.")
     public ResponseEntity<UserProfileResponseDto> getProfile(@AuthenticationPrincipal CustomUserDetails userDetails) {

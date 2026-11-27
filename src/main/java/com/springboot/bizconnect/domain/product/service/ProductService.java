@@ -18,11 +18,15 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface ProductService {
-    CreateProductResponseDto createProduct(@AuthenticationPrincipal CustomUserDetails userDetails, @ParameterObject CreateProductRequestDto requestDto);
+    CreateProductResponseDto createProduct(@AuthenticationPrincipal CustomUserDetails userDetails, @ParameterObject CreateProductRequestDto requestDto, MultipartFile image);
     
-    List<ProductListResponseDto> getProductList(@ParameterObject ProductListRequestDto requestDto);
+    List<ProductListResponseDto> getProductList(CustomUserDetails userDetails, ProductListRequestDto requestDto);
     
     ProductDetailResponseDto ProductDetail(@ParameterObject ProductDetailRequestDto requestDto);
     
-    ProductImageResponseDto uploadProductImage(@PathVariable("productNo") Long productNo,@RequestPart("image") MultipartFile image);
+    ProductImageResponseDto uploadProductImage(CustomUserDetails userDetails, Long productNo, MultipartFile image);
+
+    ProductDetailResponseDto updateProduct(CustomUserDetails userDetails, Long productNo, com.springboot.bizconnect.domain.product.dto.update.UpdateProductRequestDto requestDto);
+
+    void deleteProduct(CustomUserDetails userDetails, Long productNo);
 }

@@ -22,11 +22,13 @@ public interface CompanyProductCartRepository extends JpaRepository<CompanyProdu
 	Page<Company> findDistinctSuppliersByBuyer(@Param("buyerCompanyNo") Long buyerCompanyNo, Pageable pageable);
 
 	// 공급사가 특정 구매사에 배정한 상품 목록
-	Page<CompanyProductCart> findByNo_SupplierCompanyNoAndNo_BuyerCompanyNo(
+	// (삭제된 상품 제외)
+	Page<CompanyProductCart> findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndProduct_IsDeletedFalse(
 			Long supplierCompanyNo, Long buyerCompanyNo, Pageable pageable);
 
 	// 구매사가 특정 공급사에서 주문 가능한 상품 목록 (is_used = true)
-	Page<CompanyProductCart> findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndIsUsedTrue(
+	// (삭제된 상품 제외)
+	Page<CompanyProductCart> findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndIsUsedTrueAndProduct_IsDeletedFalse(
 			Long supplierCompanyNo, Long buyerCompanyNo, Pageable pageable);
 
 	// 특정 장바구니 항목 조회

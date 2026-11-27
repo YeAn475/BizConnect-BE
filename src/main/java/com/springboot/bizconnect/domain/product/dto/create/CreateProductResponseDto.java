@@ -7,4 +7,6 @@ import lombok.Getter;
 @AllArgsConstructor
 public class CreateProductResponseDto {
     private String message;
+    private Long productNo;
+    private String imageUrl;
 }

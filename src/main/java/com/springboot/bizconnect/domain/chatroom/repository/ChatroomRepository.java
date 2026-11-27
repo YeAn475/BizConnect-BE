@@ -11,5 +11,5 @@ public interface ChatroomRepository extends JpaRepository<Chatroom, Long> {
 
     Page<Chatroom> findByStatusNot(chatroomStatus status, Pageable pageable);
 
-    Page<Chatroom> findByCreatedByAndStatusNot(User createdBy, chatroomStatus status, Pageable pageable);
+    Page<Chatroom> findByUserNoAndStatusNot(User userNo, chatroomStatus status, Pageable pageable);
 }

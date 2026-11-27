@@ -84,7 +84,8 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
                             supplierCompanyNo, buyerCompanyNo, item.getProductNo())
                     .orElseThrow(() -> new RuntimeException("배정되지 않은 상품입니다: " + item.getProductNo()));
 
-            if (!cart.getIsUsed()) {
+            // 사용중지 또는 삭제된 상품은 주문 불가
+            if (!cart.getIsUsed() || Boolean.TRUE.equals(cart.getProduct().getIsDeleted())) {
                 throw new RuntimeException("현재 주문할 수 없는 상품입니다: " + item.getProductNo());
             }
 
@@ -197,13 +198,20 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
                 .orElseThrow(() -> new RuntimeException("주문을 찾을 수 없습니다."));
 
         // 본인 회사 주문인지 확인
+        // (기존에는 실패해도 200 + 메시지로 응답해서 프론트가 성공으로 처리했음 → 예외로 400 반환)
         if (!order.getBuyerCompany().getCompanyNo().equals(user.getCompany().getCompanyNo())) {
-            return new BuyerOrderCancelResponseDto("다시한번 확인하세요");
+            throw new RuntimeException("취소 권한이 없습니다.");
         }
 
         // 이미 취소된 주문인지 확인
         if (order.getStatus() == orderStatus.CLOSED) {
-            return new BuyerOrderCancelResponseDto("이미 취소된 주문입니다.");
+            throw new RuntimeException("이미 취소된 주문입니다.");
+        }
+
+        // 공급사가 아직 처리하지 않은(PENDING) 주문만 취소 가능
+        // (기존에는 승인/거절된 주문도 취소할 수 있었음)
+        if (order.getStatus() != orderStatus.PENDING) {
+            throw new RuntimeException("공급사가 이미 처리한 주문은 취소할 수 없습니다.");
         }
 
         // 상태 변경
@@ -259,7 +267,8 @@ public class BuyerOrderServiceImpl implements BuyerOrderService {
                             item.getProductNo())
                     .orElseThrow(() -> new RuntimeException("배정되지 않은 상품입니다: " + item.getProductNo()));
 
-            if (!cart.getIsUsed()) {
+            // 사용중지 또는 삭제된 상품은 주문 불가
+            if (!cart.getIsUsed() || Boolean.TRUE.equals(cart.getProduct().getIsDeleted())) {
                 throw new RuntimeException("현재 주문할 수 없는 상품입니다: " + item.getProductNo());
             }
 

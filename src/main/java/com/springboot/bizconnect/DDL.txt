@@ -38,7 +38,8 @@ create table bizconnect.chatroom
         primary key,
     name        varchar(255)                                                    not null,
     created_at  datetime                            default current_timestamp() not null,
-    status      enum ('ACTIVE', 'CLOSE', 'DELETED') default 'ACTIVE'            not null
+    status      enum ('ACTIVE', 'CLOSE', 'DELETED') default 'ACTIVE'            not null,
+    type        varchar(10)                         default 'GROUP'             not null
 )
     collate = utf8mb4_uca1400_ai_ci;
 
@@ -69,6 +70,33 @@ create index idx_company_affiliation
 create index idx_company_branch
     on bizconnect.company (branch_no);
 
+create table bizconnect.company_connection
+(
+    company_connection_no int auto_increment
+        primary key,
+    buyer_company_no      int                                                        not null,
+    supplier_company_no   int                                                        not null,
+    requested_by          int                                                        null,
+    status                enum ('PENDING', 'APPROVED', 'REJECTED') default 'PENDING' not null,
+    created_at            datetime default current_timestamp()                       not null,
+    updated_at            datetime default current_timestamp()                       not null on update current_timestamp(),
+    constraint UK_company_connection
+        unique (buyer_company_no, supplier_company_no),
+    constraint FK_connection_buyer
+        foreign key (buyer_company_no) references bizconnect.company (company_no)
+            on update cascade,
+    constraint FK_connection_requested_by
+        foreign key (requested_by) references bizconnect.user (user_no)
+            on update cascade on delete set null,
+    constraint FK_connection_supplier
+        foreign key (supplier_company_no) references bizconnect.company (company_no)
+            on update cascade
+)
+    collate = utf8mb4_uca1400_ai_ci;
+
+create index idx_connection_supplier
+    on bizconnect.company_connection (supplier_company_no, status);
+
 create table bizconnect.company_join_request
 (
     company_join_request_no int auto_increment
@@ -76,8 +104,8 @@ create table bizconnect.company_join_request
     user_no                 int                                                        not null,
     company_no              int                                                        not null,
     status                  enum ('PENDING', 'APPROVED', 'REJECTED') default 'PENDING' null,
-    created_at              datetime                                                   null,
-    updated_at              datetime                                                   null
+    created_at              datetime default current_timestamp()                       null,
+    updated_at              datetime default current_timestamp()                       null on update current_timestamp()
 );
 
 create table bizconnect.company_product_cart_backup
@@ -217,6 +245,7 @@ create table bizconnect.product
     image_url         varchar(255)                         null,
     created_at        datetime default current_timestamp() not null,
     updated_at        datetime default current_timestamp() not null on update current_timestamp(),
+    is_deleted        bit      default b'0'                not null,
     constraint FK_product_category
         foreign key (category_no) references bizconnect.category (category_no)
             on update cascade,
@@ -425,6 +454,12 @@ create table bizconnect.inquiry
     status              enum ('PENDING', 'ANSWERED', 'CLOSED') default 'PENDING'           not null,
     created_at          datetime                               default current_timestamp() not null,
     updated_at          datetime                               default current_timestamp() not null on update current_timestamp(),
+    answer              text                                                               null,
+    answered_by         int                                                                null,
+    answered_at         datetime                                                           null,
+    constraint FK_inquiry_answered_by
+        foreign key (answered_by) references bizconnect.user (user_no)
+            on update cascade on delete set null,
     constraint FK_inquiry_category
         foreign key (inquiry_category_no) references bizconnect.inquiry_category (inquiry_category_no)
             on update cascade,
@@ -436,6 +471,9 @@ create table bizconnect.inquiry
             on update cascade on delete cascade
 )
     collate = utf8mb4_uca1400_ai_ci;
+
+create index idx_inquiry_answered_by
+    on bizconnect.inquiry (answered_by);
 
 create index idx_inquiry_category
     on bizconnect.inquiry (inquiry_category_no);
@@ -487,7 +525,7 @@ create index idx_message_user
 
 create table bizconnect.notice
 (
-    notice_no  int auto_increment
+    notice_no  bigint auto_increment
         primary key,
     user_no    int                                    not null,
     title      varchar(255)                           not null,
@@ -560,7 +598,7 @@ create index idx_order_item_product
 
 create table bizconnect.schedule
 (
-    schedule_no int auto_increment
+    schedule_no bigint auto_increment
         primary key,
     company_no  int                                    not null,
     user_no     int                                    not null,

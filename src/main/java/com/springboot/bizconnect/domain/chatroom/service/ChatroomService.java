@@ -17,11 +17,16 @@ public interface ChatroomService {
 
     CreateChatroomResponseDto createChatroom(CustomUserDetails userDetails, CreateChatroomRequestDto requestDto);
 
+    CreateChatroomResponseDto openDirectChatroom(CustomUserDetails userDetails, Long targetUserNo);
+
     UpdateChatroomResponseDto updateChatroom(CustomUserDetails userDetails, Long chatroomNo, UpdateChatroomRequestDto requestDto);
 
     DeleteChatroomResponseDto deleteChatroom(CustomUserDetails userDetails, Long chatroomNo);
 
     JoinChatroomResponseDto joinChatroom(CustomUserDetails userDetails, Long chatroomNo);
+
+    // 기존 채팅방에 사용자 초대 (참여자만 가능). 초대된 인원 수 반환
+    int inviteToChatroom(CustomUserDetails userDetails, Long chatroomNo, java.util.List<Long> userNos);
 
     LeaveChatroomResponseDto leaveChatroom(CustomUserDetails userDetails, Long chatroomNo);
 

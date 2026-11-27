@@ -289,6 +289,8 @@ public class FriendServiceImpl implements FriendService {
                                 friendship.getFriend().getCompany().getName() : null)
                         .imageUrl(friendship.getFriend().getImageUrl())
                         .friendSince(friendship.getCreatedAt())
+                        .userStatus(friendship.getFriend().getUserStatus() != null ?
+                                friendship.getFriend().getUserStatus().getName() : null)
                         .build())
                 .getContent();
     }

@@ -39,6 +39,28 @@ public class chatroomController {
         return ResponseEntity.ok(chatroomService.createChatroom(userDetails, requestDto));
     }
 
+    // 1:1 대화방 찾기/생성
+    @PostMapping("/direct/{targetUserNo}")
+    @Operation(summary = "1:1 대화방 열기", description = "상대방과의 1:1 대화방이 있으면 반환하고, 없으면 새로 생성합니다.")
+    public ResponseEntity<CreateChatroomResponseDto> openDirectChatroom(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long targetUserNo
+    ) {
+        return ResponseEntity.ok(chatroomService.openDirectChatroom(userDetails, targetUserNo));
+    }
+
+    // 기존 채팅방에 초대
+    @PostMapping("/{chatroomNo}/invite")
+    @Operation(summary = "채팅방 초대", description = "참여 중인 사용자가 다른 사용자를 초대합니다. 초대받은 사람에게 알림")
+    public ResponseEntity<java.util.Map<String, Object>> inviteToChatroom(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long chatroomNo,
+            @RequestBody @jakarta.validation.Valid com.springboot.bizconnect.domain.chatroom.dto.invite.InviteChatroomRequestDto requestDto
+    ) {
+        int invited = chatroomService.inviteToChatroom(userDetails, chatroomNo, requestDto.getUserNos());
+        return ResponseEntity.ok(java.util.Map.of("invited", invited, "message", invited + "명을 초대했습니다."));
+    }
+
     // 채팅방 수정
     @PutMapping("/{chatroomNo}")
     @Operation(summary = "채팅방 수정", description = "채팅방 이름을 수정합니다. 생성자만 가능합니다.")

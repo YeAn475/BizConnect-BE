@@ -7,7 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -29,14 +29,14 @@ public class InquiryAttachment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "inquiry_attachment_no", nullable = false)
-    private Long inquiry_attachment_no;
+    private Long inquiryAttachmentNo;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inquiry_no", nullable = false)
     private Inquiry inquiry;
 
     @Column(name = "file_url", length = 255, nullable = false)
-    private String file_url;
+    private String fileUrl;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

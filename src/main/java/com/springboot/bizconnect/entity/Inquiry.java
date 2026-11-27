@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -20,7 +21,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table
+@Table(name = "inquiry")
 @Getter
 @Setter
 @Builder
@@ -40,7 +41,8 @@ public class Inquiry extends BaseEntity {
     @JoinColumn(name = "user_no", nullable = false)
     private User user;
 
-    @OneToOne(fetch = FetchType.LAZY)
+    // 여러 문의가 같은 카테고리를 가리키므로 N:1 (기존 @OneToOne은 잘못된 매핑)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "inquiry_category_no", nullable = false)
     private inquiry_category inquiryCategory;
 
@@ -53,4 +55,15 @@ public class Inquiry extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status",nullable = false)
     private inquiryStatus status;
+
+    // 답변 (문의 1건에 답변 1개)
+    @Column(name = "answer", columnDefinition = "TEXT")
+    private String answer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "answered_by")
+    private User answeredBy;
+
+    @Column(name = "answered_at")
+    private LocalDateTime answeredAt;
 }

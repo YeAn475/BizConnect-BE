@@ -33,18 +33,38 @@ public class JwtTokenProvider {
      */
 
     // access 토큰 생성
+    // (기존에는 refresh 만료값(7일)을 넘기고 있어서 access 토큰도 7일 동안 유효했음)
     public String createAccessToken(String email, String role) {
-        return createAccessToken(email, role, jwtProperties.getRefreshTokenExpiration());
+        return createToken(email, role, jwtProperties.getAccessTokenExpiration());
     }
 
-    // refresh 토큰 생성
+    // refresh 토큰 생성 (로그인 시점 + refresh 만료 기간)
     public String createRefreshToken(String email, String role) {
-        return createAccessToken(email, role, jwtProperties.getRefreshTokenExpiration());
+        return createToken(email, role, jwtProperties.getRefreshTokenExpiration());
     }
 
-    private String createAccessToken(String email, String role, long expiration) {
+    // refresh 토큰 재발급: 만료 시각을 기존 토큰과 같게 유지한다.
+    // (재발급할 때마다 기한이 늘어나면 로그인 상태가 끝없이 이어지므로, 최대 기한은 로그인 시점 기준으로 고정)
+    public String createRefreshToken(String email, String role, Date expiresAt) {
+        return buildToken(email, role, new Date(), expiresAt);
+    }
+
+    // 토큰 만료 시각
+    public Date getExpiration(String token) {
+        return Jwts.parser()
+                .verifyWith(getSecretKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getExpiration();
+    }
+
+    private String createToken(String email, String role, long expiration) {
         Date now = new Date();
-        Date expriedate = new Date(now.getTime() + expiration); // 현재 시간에 expiration을 더한 값을 저장
+        return buildToken(email, role, now, new Date(now.getTime() + expiration)); // 현재 시간에 expiration을 더한 값을 저장
+    }
+
+    private String buildToken(String email, String role, Date now, Date expriedate) {
 
         return Jwts.builder()
                 .subject(email) // 토큰 주인 이메일로 저장

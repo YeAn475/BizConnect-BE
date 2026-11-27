@@ -9,8 +9,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Controller;
+
+import java.security.Principal;
 
 @Slf4j
 @Controller
@@ -42,21 +44,32 @@ public class ChatWebSocketController {
      *    SUBSCRIBE /user/queue/errors
      * ────────────────────────────────────────────────────────
      */
+    // spring-security-messaging(STOMP용 @AuthenticationPrincipal 리졸버)이 의존성에 없어서
+    // @AuthenticationPrincipal은 여기서 항상 null로 resolve된다. Principal로 직접 꺼내온다.
     @MessageMapping("/chat.send")
     public void sendMessage(
             @Payload SendMessageRequestDto requestDto,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            Principal principal
     ) {
         try {
+            CustomUserDetails userDetails = (CustomUserDetails) ((UsernamePasswordAuthenticationToken) principal).getPrincipal();
             SendMessageResponseDto response = chatService.sendMessage(userDetails, requestDto);
             messagingTemplate.convertAndSend(
                     "/topic/chatroom/" + requestDto.getChatroomNo(),
                     response
             );
+            // 다른 참여자들에게 "새 메시지" 신호 → 보고 있지 않은 방의 안 읽음 배지·목록 즉시 갱신
+            java.util.Map<String, Object> signal = java.util.Map.of(
+                    "type", "MESSAGE",
+                    "chatroomNo", response.getChatroomNo(),
+                    "messageNo", response.getMessageNo());
+            for (String email : chatService.getMemberEmails(requestDto.getChatroomNo(), principal.getName())) {
+                messagingTemplate.convertAndSendToUser(email, "/queue/chat", signal);
+            }
         } catch (Exception e) {
             log.error("메시지 전송 실패: {}", e.getMessage());
             messagingTemplate.convertAndSendToUser(
-                    userDetails.getUsername(),
+                    principal.getName(),
                     "/queue/errors",
                     e.getMessage()
             );

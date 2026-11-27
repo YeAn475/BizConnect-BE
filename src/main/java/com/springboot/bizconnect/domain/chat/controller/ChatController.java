@@ -13,6 +13,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -21,6 +22,24 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chatService;
+
+    // 채팅방 읽음 처리
+    @PutMapping("/{chatroomNo}/read")
+    @Operation(summary = "읽음 처리", description = "채팅방의 마지막 메시지까지 읽음 처리합니다.")
+    public ResponseEntity<Void> markAsRead(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable Long chatroomNo
+    ) {
+        chatService.markAsRead(userDetails, chatroomNo);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 전체 안 읽은 메시지 수
+    @GetMapping("/unread-count")
+    @Operation(summary = "안 읽은 메시지 수", description = "참여 중인 모든 채팅방의 안 읽은 메시지 합계를 반환합니다.")
+    public ResponseEntity<Map<String, Long>> getTotalUnreadCount(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(Map.of("count", chatService.getTotalUnreadCount(userDetails)));
+    }
 
     // 채팅방 메시지 이력 조회
     @GetMapping("/{chatroomNo}/messages")

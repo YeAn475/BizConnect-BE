@@ -25,13 +25,14 @@ import lombok.RequiredArgsConstructor;
 public class CartServiceImpl implements CartService{
 
 	private final CompanyProductCartRepository companyProductCartRepository;
+	private final com.springboot.bizconnect.domain.connection.repository.CompanyConnectionRepository connectionRepository;
 
 	@Override
 	public List<SupplierListResponseDto> getSupplierList(CustomUserDetails userDetails, SupplierListRequestDto requestDto) {
 		Long buyerCompanyNo = userDetails.getUser().getCompany().getCompanyNo();
 		PageRequest pageRequest = PageRequest.of(requestDto.getPage(), requestDto.getSize());
 
-		return companyProductCartRepository.findDistinctSuppliersByBuyer(buyerCompanyNo, pageRequest)
+		return connectionRepository.findSuppliers(buyerCompanyNo, com.springboot.bizconnect.enums.ApprovalStatus.APPROVED, pageRequest)
 				.map(company -> SupplierListResponseDto.builder()
 						.supplierCompanyNo(company.getCompanyNo())
 						.supplierCompanyName(company.getName())
@@ -44,7 +45,7 @@ public class CartServiceImpl implements CartService{
 		Long buyerCompanyNo = userDetails.getUser().getCompany().getCompanyNo();
 		PageRequest pageRequest = PageRequest.of(requestDto.getPage(), requestDto.getSize());
 
-		return companyProductCartRepository.findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndIsUsedTrue(supplierCompanyNo, buyerCompanyNo, pageRequest)
+		return companyProductCartRepository.findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndIsUsedTrueAndProduct_IsDeletedFalse(supplierCompanyNo, buyerCompanyNo, pageRequest)
 				.map(cart -> ProductListResponseDto.builder()
 						.productNo(cart.getProduct().getProductNo())
 						.name(cart.getProduct().getName())
@@ -61,7 +62,7 @@ public class CartServiceImpl implements CartService{
 				.findByNo_SupplierCompanyNoAndNo_BuyerCompanyNoAndNo_ProductNo(supplierCompanyNo, buyerCompanyNo, productNo)
 				.orElseThrow(() -> new RuntimeException("해당 상품이 존재하지 않습니다."));
 
-		if (!cart.getIsUsed()) {
+		if (!cart.getIsUsed() || Boolean.TRUE.equals(cart.getProduct().getIsDeleted())) {
 			throw new RuntimeException("현재 주문할 수 없는 상품입니다.");
 		}
 

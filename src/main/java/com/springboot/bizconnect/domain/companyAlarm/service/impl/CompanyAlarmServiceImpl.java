@@ -118,6 +118,9 @@ public class CompanyAlarmServiceImpl implements CompanyAlarmService {
     public CompanyAlarmRejectResponseDto rejectAlarm(CustomUserDetails userDetails, Long alarmNo, String message) {
         Alarm alarm = alarmRepository.findById(alarmNo)
                 .orElseThrow(() ->  new RuntimeException("존재하지 않는 알람입니다."));
+        // 승인과 동일한 권한 체크 (기존에는 거절에만 권한 체크가 빠져 있었음)
+        Long userRoleNo = userDetails.getUser().getRole().getRoleNo();
+        if (!Arrays.asList(2L, 3L, 4L).contains(userRoleNo)) throw new RuntimeException("권한이 없습니다.");
 
         if (alarm.getAlarmType() != AlarmType.COMPANY_REGISTER_REQUEST) throw new RuntimeException("회사 등록 요청 알람이 아닙니다.");
 

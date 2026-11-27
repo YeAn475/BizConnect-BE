@@ -1,5 +1,6 @@
 package com.springboot.bizconnect.entity;
 
+import com.springboot.bizconnect.enums.ChatroomType;
 import com.springboot.bizconnect.enums.chatroomStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -38,8 +39,8 @@ public class Chatroom {
     private Long chatroomNo;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "created_by", nullable = false)
-    private User createdBy;
+    @JoinColumn(name = "user_no", nullable = false)
+    private User userNo;
 
     @Column(name = "name", length = 255, nullable = false)
     private String name;
@@ -51,4 +52,10 @@ public class Chatroom {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private chatroomStatus status;
+
+    // 1:1(DIRECT) / 단체방(GROUP)
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", nullable = false, length = 10)
+    private ChatroomType type = ChatroomType.GROUP;
 }
