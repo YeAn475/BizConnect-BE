@@ -36,7 +36,7 @@ public class CustomUserDetails implements UserDetails {
     
     // 회사 조회
     public Long getCompanyNo() {
-    	return user.getCompany().getCompanyNo();
+    	return user.getCompany() != null ? user.getCompany().getCompanyNo() : null;
     }
     
 }

@@ -324,7 +324,7 @@ create table bizconnect.user
     role_no        int                                    not null,
     position_no    int                                    not null,
     user_status_no int                                    not null,
-    company_no     int                                    not null,
+    company_no     int null,
     name           varchar(20)                            not null,
     email          varchar(50)                            not null,
     password       varchar(255)                           not null,
@@ -446,7 +446,7 @@ create table bizconnect.inquiry
 (
     inquiry_no          int auto_increment
         primary key,
-    company_no          int                                                                not null,
+    company_no          int null,
     user_no             int                                                                not null,
     inquiry_category_no int                                                                not null,
     title               varchar(255)                                                       not null,

@@ -14,10 +14,12 @@ public interface InquiryRepository extends JpaRepository<Inquiry, Long> {
     @Query("""
             select i from Inquiry i
             where (:companyNo is null or i.company.companyNo = :companyNo)
+              and (:userNo is null or i.user.userNo = :userNo)
               and (:status is null or i.status = :status)
             order by i.inquiryNo desc
             """)
     Page<Inquiry> search(@Param("companyNo") Long companyNo,
+                         @Param("userNo") Long userNo,
                          @Param("status") inquiryStatus status,
                          Pageable pageable);
 }

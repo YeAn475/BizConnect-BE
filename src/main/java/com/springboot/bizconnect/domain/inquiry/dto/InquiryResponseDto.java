@@ -29,7 +29,7 @@ public class InquiryResponseDto {
     public static InquiryResponseDto of(Inquiry inquiry, Long myUserNo) {
         return InquiryResponseDto.builder()
                 .inquiryNo(inquiry.getInquiryNo())
-                .companyName(inquiry.getCompany().getName())
+                .companyName(inquiry.getCompany() != null ? inquiry.getCompany().getName() : null)
                 .userNo(inquiry.getUser().getUserNo())
                 .author(inquiry.getUser().getName())
                 .categoryNo(inquiry.getInquiryCategory().getInquiryCategoryNo())

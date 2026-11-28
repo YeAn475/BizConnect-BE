@@ -2,6 +2,8 @@ package com.springboot.bizconnect.domain.user.service.impl;
 
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.auth.RefreshTokenService;
+import com.springboot.bizconnect.domain.auth.email.EmailVerificationService;
+import com.springboot.bizconnect.common.PasswordPolicy;
 import com.springboot.bizconnect.domain.image.CloudinaryService;
 import com.springboot.bizconnect.domain.user.dto.profile.UserProfileResponseDto;
 import com.springboot.bizconnect.domain.user.dto.image.ProfileImageResponseDto;
@@ -42,13 +44,22 @@ public class UserServiceImpl implements UserService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
     private final CloudinaryService cloudinaryService;
+    private final EmailVerificationService emailVerificationService;
 
     @Override
     @Transactional
     public SignupResponseDto signup(SignupRequestDto requestDto) {
-        if (userRepository.existsByEmail(requestDto.getEmail())) throw new RuntimeException("이미 존재하는 이메일입니다.");
+        // 이메일은 소문자로 통일해서 저장 (로그인도 같은 규칙으로 조회)
+        String email = EmailVerificationService.normalize(requestDto.getEmail());
+        if (userRepository.existsByEmail(email)) throw new RuntimeException("이미 존재하는 이메일입니다.");
 
         if(!requestDto.getPassword().equals(requestDto.getPasswordConfirm())) throw new RuntimeException("비밀번호가 일치하지 않습니다.");
+
+        // 비밀번호 정책: 규칙 위반 또는 '쉬움'이면 가입 불가 ('중간' 이상만 허용)
+        PasswordPolicy.requireAcceptable(requestDto.getPassword(), email);
+
+        // 이메일 인증을 마쳤는지 확인 (인증 완료 표시는 한 번 쓰면 사라짐)
+        emailVerificationService.consumeVerified(email);
 
         Role defaultRole = roleRepository.findById(1L).
                 orElseThrow(() -> new RuntimeException("Role을 찾을 수 없습니다."));
@@ -56,20 +67,18 @@ public class UserServiceImpl implements UserService {
                 orElseThrow(() -> new RuntimeException("Position을 찾을 수 없습니다."));
         UserStatus defaultUserStatus = userStatusRepository.findById(1L)
                 .orElseThrow(() -> new RuntimeException("UserStatus를 찾을 수 없습니다."));
-        Company defaultCompany = companyRepository.findById(1L)
-                .orElseThrow(() -> new RuntimeException("Company를 찾을 수 없습니다."));
+        // 가입 직후에는 회사 소속 없음(company = null). 회사 가입 승인 또는 신규 회사 등록 승인 시 배정된다.
 
 
         User user = User.builder()
-                .name(requestDto.getName())
-                .email(requestDto.getEmail())
+                .name(requestDto.getName().trim())
+                .email(email)
                 .password(passwordEncoder.encode(requestDto.getPassword()))
                 .phoneNumber(requestDto.getPhoneNumber())
                 .address(requestDto.getAddress())
                 .role(defaultRole)
                 .position(defaultPosition)
                 .userStatus(defaultUserStatus)
-                .company(defaultCompany)
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -108,6 +117,10 @@ public class UserServiceImpl implements UserService {
         if(!passwordEncoder.matches(requestDto.getPassword(), user.getPassword())) throw new RuntimeException("기존 비밀번호가 일치하지 않습니다.");
 
         if(!requestDto.getNewPassword().equals(requestDto.getConfirmPassword())) throw new RuntimeException("새 비밀번호가 일치하지 않습니다.");
+
+        if (passwordEncoder.matches(requestDto.getNewPassword(), user.getPassword())) throw new RuntimeException("지금 쓰는 비밀번호와 다른 비밀번호를 입력해주세요.");
+
+        PasswordPolicy.requireAcceptable(requestDto.getNewPassword(), user.getEmail());
 
         user.setPassword(passwordEncoder.encode(requestDto.getNewPassword()));
 
@@ -179,8 +192,8 @@ public class UserServiceImpl implements UserService {
                 .userNo(user.getUserNo())
                 .name(user.getName())
                 .email(user.getEmail())
-                .companyNo(user.getCompany().getCompanyNo())
-                .companyName(user.getCompany().getName())
+                .companyNo(user.getCompany() != null ? user.getCompany().getCompanyNo() : null)
+                .companyName(user.getCompany() != null ? user.getCompany().getName() : null)
                 .roleNo(user.getRole().getRoleNo())
                 .roleName(user.getRole().getName())
                 .positionName(user.getPosition().getName())

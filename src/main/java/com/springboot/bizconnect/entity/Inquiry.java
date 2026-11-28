@@ -33,8 +33,9 @@ public class Inquiry extends BaseEntity {
     @Column(name = "inquiry_no", nullable = false)
     private Long inquiryNo;
 
+    // 회사 소속 없이 작성한 문의는 null
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "company_no", nullable = false)
+    @JoinColumn(name = "company_no")
     private Company company;
 
     @ManyToOne(fetch = FetchType.LAZY)

@@ -1,5 +1,6 @@
 package com.springboot.bizconnect.domain.company.service.impl;
 
+import com.springboot.bizconnect.common.CompanyUtils;
 import com.springboot.bizconnect.domain.alarm.service.Impl.AlarmServiceImpl;
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.company.dto.account.AccountReqeustDto;
@@ -158,7 +159,7 @@ public class CompanyServiceImpl implements CompanyService {
     public List<CompanyListResponseDto> companyList(CustomUserDetails userDetails, CompanyListRequestDto requestDto) {
         PageRequest pageRequest = PageRequest.of(requestDto.getPage(), requestDto.getSize());
 
-        return companyRepository.findAll(pageRequest)
+        return companyRepository.findByIsDeletedFalseOrderByNameAsc(pageRequest)
                 .map(company -> CompanyListResponseDto.builder()
                         .companyNo(company.getCompanyNo())
                         .companyName(company.getName())

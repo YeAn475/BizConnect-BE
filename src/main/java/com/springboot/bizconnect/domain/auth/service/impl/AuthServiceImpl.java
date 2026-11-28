@@ -1,6 +1,8 @@
 package com.springboot.bizconnect.domain.auth.service.impl;
 
+import com.springboot.bizconnect.common.RoleUtils;
 import com.springboot.bizconnect.domain.auth.RefreshTokenService;
+import com.springboot.bizconnect.domain.auth.email.EmailVerificationService;
 import com.springboot.bizconnect.domain.auth.dto.login.LoginRequestDto;
 import com.springboot.bizconnect.domain.auth.dto.login.LoginResponseDto;
 import com.springboot.bizconnect.domain.auth.jwt.JwtTokenProvider;
@@ -24,12 +26,16 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponseDto login(LoginRequestDto loginRequestDto) {
-        User user = userRepository.findByEmail(loginRequestDto.getEmail())
-                .orElseThrow(() -> new RuntimeException("사용자 정보가 존재하지 않습니다."));
-
-        if(user.getIsDeleted()) throw new RuntimeException("존재하지 않는 계정입니다.");
-
-        if (!passwordEncoder.matches(loginRequestDto.getPassword(), user.getPassword())) throw new RuntimeException("비밀번호가 일치하지 않습니다.");
+        // 이메일은 대소문자·앞뒤 공백 구분 없이 저장/조회 (회원가입과 같은 규칙)
+        String email = EmailVerificationService.normalize(loginRequestDto.getEmail());
+        // 계정 존재 여부를 알려주지 않도록 실패 메시지는 하나로 통일
+        // 이메일 형식이 아닌 아이디(예: admin)는 운영·개발관리자 계정만 로그인 가능
+        boolean adminId = !email.contains("@");
+        User user = userRepository.findByEmail(email)
+                .filter(u -> !adminId || RoleUtils.isPlatformAdmin(u))
+                .filter(u -> !Boolean.TRUE.equals(u.getIsDeleted()))
+                .filter(u -> passwordEncoder.matches(loginRequestDto.getPassword(), u.getPassword()))
+                .orElseThrow(() -> new RuntimeException("이메일 또는 비밀번호가 올바르지 않습니다."));
 
         String accessToken = jwtTokenProvider.createAccessToken(user.getEmail(), user.getRole().getName());
         String refreshToken = jwtTokenProvider.createRefreshToken(user.getEmail(), user.getRole().getName());

@@ -1,5 +1,6 @@
 package com.springboot.bizconnect.domain.company.service.impl;
 
+import com.springboot.bizconnect.common.CompanyUtils;
 import com.springboot.bizconnect.common.RoleUtils;
 import com.springboot.bizconnect.domain.alarm.service.AlarmService;
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
@@ -58,7 +59,7 @@ public class CompanyMemberServiceImpl implements CompanyMemberService {
         if (Boolean.TRUE.equals(company.getIsDeleted())) {
             throw new RuntimeException("가입할 수 없는 회사입니다.");
         }
-        if (me.getCompany().getCompanyNo().equals(companyNo)) {
+        if (companyNo.equals(CompanyUtils.companyNoOf(me))) {
             throw new RuntimeException("이미 소속된 회사입니다.");
         }
         if (joinRequestRepository.existsByUser_UserNoAndCompany_CompanyNoAndStatus(me.getUserNo(), companyNo, ApprovalStatus.PENDING)) {
@@ -184,7 +185,8 @@ public class CompanyMemberServiceImpl implements CompanyMemberService {
             throw new RuntimeException("탈퇴한 사용자입니다.");
         }
         boolean sameCompanyAdmin = RoleUtils.hasRole(me, RoleUtils.COMPANY_ADMIN)
-                && me.getCompany().getCompanyNo().equals(target.getCompany().getCompanyNo());
+                && CompanyUtils.companyNoOf(me) != null
+                && CompanyUtils.companyNoOf(me).equals(CompanyUtils.companyNoOf(target));
         if (!sameCompanyAdmin && !RoleUtils.isPlatformAdmin(me)) {
             throw new RuntimeException("비밀번호 초기화 권한이 없습니다. (회사관리자: 같은 회사 구성원만)");
         }
@@ -221,7 +223,7 @@ public class CompanyMemberServiceImpl implements CompanyMemberService {
         requireCompanyManager(me);
         CompanyJoinRequest request = joinRequestRepository.findById(requestNo)
                 .orElseThrow(() -> new RuntimeException("존재하지 않는 가입 요청입니다."));
-        if (!request.getCompany().getCompanyNo().equals(me.getCompany().getCompanyNo())) {
+        if (!request.getCompany().getCompanyNo().equals(CompanyUtils.companyNoOf(me))) {
             throw new RuntimeException("우리 회사로 온 가입 요청만 처리할 수 있습니다.");
         }
         if (request.getStatus() != ApprovalStatus.PENDING) {
@@ -230,12 +232,16 @@ public class CompanyMemberServiceImpl implements CompanyMemberService {
         return request;
     }
 
+    // 임시 비밀번호도 비밀번호 정책('중간' 이상)을 통과할 때까지 다시 만든다
     private String generateTempPassword() {
-        StringBuilder sb = new StringBuilder(TEMP_PASSWORD_LENGTH);
-        for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
-            sb.append(TEMP_PASSWORD_CHARS.charAt(RANDOM.nextInt(TEMP_PASSWORD_CHARS.length())));
+        while (true) {
+            StringBuilder sb = new StringBuilder(TEMP_PASSWORD_LENGTH);
+            for (int i = 0; i < TEMP_PASSWORD_LENGTH; i++) {
+                sb.append(TEMP_PASSWORD_CHARS.charAt(RANDOM.nextInt(TEMP_PASSWORD_CHARS.length())));
+            }
+            String candidate = sb.toString();
+            if (com.springboot.bizconnect.common.PasswordPolicy.evaluate(candidate, null).acceptable()) return candidate;
         }
-        return sb.toString();
     }
 
     private User findUser(CustomUserDetails userDetails) {

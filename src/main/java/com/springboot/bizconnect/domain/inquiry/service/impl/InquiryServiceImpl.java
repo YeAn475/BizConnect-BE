@@ -1,5 +1,6 @@
 package com.springboot.bizconnect.domain.inquiry.service.impl;
 
+import com.springboot.bizconnect.common.CompanyUtils;
 import com.springboot.bizconnect.common.RoleUtils;
 import com.springboot.bizconnect.domain.alarm.service.AlarmService;
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
@@ -48,10 +49,14 @@ public class InquiryServiceImpl implements InquiryService {
     @Override
     public List<InquiryResponseDto> getList(CustomUserDetails userDetails, String status, int page, int size) {
         User me = findUser(userDetails);
-        Long companyNo = RoleUtils.isPlatformAdmin(me) ? null : me.getCompany().getCompanyNo();
+        // 관리자: 전체 / 회사 소속: 우리 회사 문의 / 회사 소속 아님: 내가 쓴 문의만 (소속 없는 사람끼리 섞이지 않게)
+        boolean admin = RoleUtils.isPlatformAdmin(me);
+        boolean unaffiliated = CompanyUtils.isUnaffiliated(me);
+        Long companyNo = admin || unaffiliated ? null : CompanyUtils.companyNoOf(me);
+        Long userNo = !admin && unaffiliated ? me.getUserNo() : null;
         inquiryStatus statusFilter = parseStatus(status);
 
-        return inquiryRepository.search(companyNo, statusFilter, PageRequest.of(page, size))
+        return inquiryRepository.search(companyNo, userNo, statusFilter, PageRequest.of(page, size))
                 .map(i -> InquiryResponseDto.of(i, me.getUserNo()))
                 .getContent();
     }
@@ -166,11 +171,14 @@ public class InquiryServiceImpl implements InquiryService {
                 .orElseThrow(() -> new RuntimeException("존재하지 않는 문의입니다."));
     }
 
-    // 운영관리자는 전체, 그 외에는 같은 회사 문의만
+    // 운영관리자는 전체, 작성자 본인, 그 외에는 같은 회사 문의만
     private Inquiry findVisibleInquiry(User me, Long inquiryNo) {
         Inquiry inquiry = findInquiry(inquiryNo);
-        if (!RoleUtils.isPlatformAdmin(me)
-                && !inquiry.getCompany().getCompanyNo().equals(me.getCompany().getCompanyNo())) {
+        boolean author = inquiry.getUser().getUserNo().equals(me.getUserNo());
+        Long myCompanyNo = CompanyUtils.companyNoOf(me);
+        boolean sameCompany = myCompanyNo != null && inquiry.getCompany() != null
+                && myCompanyNo.equals(inquiry.getCompany().getCompanyNo());
+        if (!RoleUtils.isPlatformAdmin(me) && !author && !sameCompany) {
             throw new RuntimeException("조회 권한이 없는 문의입니다.");
         }
         return inquiry;

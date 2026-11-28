@@ -43,8 +43,8 @@ public class AdminCartServiceImpl implements AdminCartService{
     
 	@Override
 	public AssignProductResponseDto assignProduct(CustomUserDetails userDetails, AssignProductRequestDto requestDto) {
-		if (userDetails.getUser().getRole().getRoleNo() != 3L) {
-	        throw new RuntimeException("해당 기능을 수행할 권한이 없습니다. (관리자 전용)");
+		if (userDetails.getUser().getRole().getRoleNo() != 2L) {
+	        throw new RuntimeException("거래처별 상품 배정은 회사관리자만 할 수 있습니다.");
 	    }
 		
 		Long supplierCompanyNo = userDetails.getUser().getCompany().getCompanyNo();
@@ -107,8 +107,8 @@ public class AdminCartServiceImpl implements AdminCartService{
 
 	@Override
 	public List<ProductAdminCartListResponseDto> getCompanyCartList(CustomUserDetails userDetails, ProductAdminCartListRequestDto requestDto) {
-		if (userDetails.getUser().getRole().getRoleNo() != 3L) {
-	        throw new RuntimeException("해당 기능을 수행할 권한이 없습니다. (관리자 전용)");
+		if (userDetails.getUser().getRole().getRoleNo() != 2L) {
+	        throw new RuntimeException("거래처별 상품 배정은 회사관리자만 할 수 있습니다.");
 	    }
 		// 존재하는 회사인지 조건
 		Long supplierCompanyNo = userDetails.getUser().getCompany().getCompanyNo();
@@ -126,8 +126,8 @@ public class AdminCartServiceImpl implements AdminCartService{
 
 	@Override
 	public List<CompanyProductListResponseDto> getCompanyCart(CustomUserDetails userDetails, Long buyerCompanyNo, CompanyProductListRequestDto requestDto) {
-		if (userDetails.getUser().getRole().getRoleNo() != 3L) {
-			throw new RuntimeException("해당 기능을 수행할 권한이 없습니다. (관리자 전용)");
+		if (userDetails.getUser().getRole().getRoleNo() != 2L) {
+			throw new RuntimeException("거래처별 상품 배정은 회사관리자만 할 수 있습니다.");
 		}
 
 		Long supplierCompanyNo = userDetails.getUser().getCompany().getCompanyNo();

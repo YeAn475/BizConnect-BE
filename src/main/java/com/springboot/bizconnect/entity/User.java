@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -44,8 +45,9 @@ public class User extends BaseEntity {
     @JoinColumn(name = "user_status_no", nullable = false)
     private UserStatus userStatus;
 
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "company_no", nullable = false)
+    // 회사 소속이 없으면 null (가입 직후, 운영·개발관리자)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "company_no")
     private Company company;
 
     @Column(name = "name", length = 20, nullable = false)

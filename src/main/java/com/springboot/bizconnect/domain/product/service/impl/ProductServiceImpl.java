@@ -1,5 +1,7 @@
 package com.springboot.bizconnect.domain.product.service.impl;
 
+import com.springboot.bizconnect.common.CompanyUtils;
+import com.springboot.bizconnect.common.RoleUtils;
 import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.image.CloudinaryService;
 import com.springboot.bizconnect.domain.product.dto.create.CreateProductRequestDto;
@@ -52,10 +54,11 @@ public class ProductServiceImpl implements ProductService {
         User user = userRepository.findById(userDetails.getUser().getUserNo())
                 .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
 
-        Long userRoleNo = user.getRole().getRoleNo();
-        if (!Arrays.asList(3L, 4L).contains(userRoleNo)) {
-            throw new RuntimeException("권한이 없습니다.");
+        // 상품 등록은 공급사의 회사관리자가 자기 회사 상품만
+        if (!RoleUtils.hasRole(user, RoleUtils.COMPANY_ADMIN)) {
+            throw new RuntimeException("상품 등록은 회사관리자만 할 수 있습니다.");
         }
+        CompanyUtils.requireAffiliated(user);
 
         // 상품은 항상 로그인한 사용자의 회사로 등록
         // (기존: 요청의 companyName으로 회사를 찾아서 다른 회사 이름으로도 상품을 등록할 수 있었음)
@@ -198,11 +201,12 @@ public class ProductServiceImpl implements ProductService {
 		product.setIsDeleted(true);
 	}
 
-	// 운영·개발관리자(3·4) + 우리 회사 상품 + 삭제되지 않은 상품만 수정 가능
+	// 회사관리자(2) + 우리 회사 상품 + 삭제되지 않은 상품만 수정 가능
 	private Product findEditableProduct(User user, Long productNo) {
-		if (!Arrays.asList(3L, 4L).contains(user.getRole().getRoleNo())) {
-			throw new RuntimeException("권한이 없습니다.");
+		if (!RoleUtils.hasRole(user, RoleUtils.COMPANY_ADMIN)) {
+			throw new RuntimeException("상품 수정·삭제는 회사관리자만 할 수 있습니다.");
 		}
+		CompanyUtils.requireAffiliated(user);
 		Product product = productRepository.findByProductNoAndIsDeletedFalse(productNo)
 				.orElseThrow(() -> new RuntimeException("상품을 찾을 수 없습니다."));
 		if (!product.getCompany().getCompanyNo().equals(user.getCompany().getCompanyNo())) {
