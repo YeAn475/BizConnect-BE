@@ -20,6 +20,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/schedule/**",
                         "/api/connection/**",
                         "/api/company/",              // 회사 정보 수정 (PATCH)
+                        "/api/company/me",            // 우리 회사 상세 조회
                         "/api/company/account",
                         "/api/company/registration",
                         "/api/company/members",

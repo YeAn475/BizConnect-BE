@@ -4,6 +4,7 @@ import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.company.dto.account.AccountReqeustDto;
 import com.springboot.bizconnect.domain.company.dto.account.AccountResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyRequestDto;
+import com.springboot.bizconnect.domain.company.dto.detail.CompanyDetailResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyResponseDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListRequestDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListResponseDto;
@@ -52,6 +53,13 @@ public class CompanyController {
         UpdateCompanyResponseDto responseDto = companyService.updateCompany(userDetails, requestDto);
         return ResponseEntity.ok(responseDto);
     }
+    // 우리 회사 상세 (기본 정보 + 법인 계좌 + 사업자등록번호)
+    @GetMapping("/me")
+    @Operation(summary = "우리 회사 상세 조회", description = "소속 회사의 기본 정보와 등록된 법인 계좌·사업자등록번호를 조회합니다.")
+    ResponseEntity<CompanyDetailResponseDto> getMyCompany(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ResponseEntity.ok(companyService.getMyCompany(userDetails));
+    }
+
     // 회사 리스트 확인
     @GetMapping("/list")
     @Operation(summary = "모든 회사 리스트 조회", description = "모든 회사 리스트를 조회합니다")

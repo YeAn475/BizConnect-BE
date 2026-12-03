@@ -6,6 +6,7 @@ import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.company.dto.account.AccountReqeustDto;
 import com.springboot.bizconnect.domain.company.dto.account.AccountResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyRequestDto;
+import com.springboot.bizconnect.domain.company.dto.detail.CompanyDetailResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyResponseDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListRequestDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListResponseDto;
@@ -89,7 +90,7 @@ public class CompanyServiceImpl implements CompanyService {
                 userDetails.getUser().getName() + "님이 회사 등록을 요청했습니다." + "\n"
                 + "회사명 : " + createCompanyRequestDto.getCompanyName() + "\n"
                 + "소속명 : " + affiliationName + "\n"
-                + "브랜드명 : " + branchName + "\n"
+                + "지점명 : " + branchName + "\n"
                 + "주소 : " + createCompanyRequestDto.getAddress() + "\n"
                 + "번호 : " + createCompanyRequestDto.getPhoneNumber() + "\n"
                 + "설명 : " + createCompanyRequestDto.getContent() + "\n"
@@ -234,5 +235,39 @@ public class CompanyServiceImpl implements CompanyService {
                 .Companyname(user.getCompany().getName())
                 .number(businessRegistration.getNumber())
                 .build();
+    }
+
+    // 우리 회사 상세 조회 — 같은 회사 구성원이면 누구나 조회 가능
+    @Override
+    public CompanyDetailResponseDto getMyCompany(CustomUserDetails userDetails) {
+        User user = userRepository.findById(userDetails.getUser().getUserNo())
+                .orElseThrow(() -> new RuntimeException("유저를 찾을 수 없습니다."));
+        Company company = user.getCompany();
+        if (company == null) throw new RuntimeException(CompanyUtils.REQUIRE_COMPANY_MESSAGE);
+
+        List<CompanyDetailResponseDto.NumberItem> accounts = accountRepository.findAllByCompanyNo(company.getCompanyNo())
+                .stream()
+                .map(a -> new CompanyDetailResponseDto.NumberItem(
+                        a.getCorporateAccount().getCorporateAccountNo(),
+                        a.getCorporateAccount().getNumber(),
+                        a.getCorporateAccount().getCreatedAt()))
+                .toList();
+        List<CompanyDetailResponseDto.NumberItem> registrations = registrationRepository.findAllByCompanyNo(company.getCompanyNo())
+                .stream()
+                .map(r -> new CompanyDetailResponseDto.NumberItem(
+                        r.getBusinessRegistration().getBusinessRegistrationNo(),
+                        r.getBusinessRegistration().getNumber(),
+                        r.getBusinessRegistration().getCreatedAt()))
+                .toList();
+
+        return new CompanyDetailResponseDto(
+                company.getCompanyNo(),
+                company.getName(),
+                company.getAffiliation() != null ? company.getAffiliation().getName() : null,
+                company.getBranch() != null ? company.getBranch().getName() : null,
+                company.getAddress(),
+                company.getPhoneNumber(),
+                accounts,
+                registrations);
     }
 }

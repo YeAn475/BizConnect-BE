@@ -4,6 +4,7 @@ import com.springboot.bizconnect.domain.auth.CustomUserDetails;
 import com.springboot.bizconnect.domain.company.dto.account.AccountReqeustDto;
 import com.springboot.bizconnect.domain.company.dto.account.AccountResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyRequestDto;
+import com.springboot.bizconnect.domain.company.dto.detail.CompanyDetailResponseDto;
 import com.springboot.bizconnect.domain.company.dto.create.CreateCompanyResponseDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListRequestDto;
 import com.springboot.bizconnect.domain.company.dto.list.CompanyListResponseDto;
@@ -39,4 +40,5 @@ public interface CompanyService {
             RegistrationRequestDto requestDto
     );
 
+    CompanyDetailResponseDto getMyCompany(CustomUserDetails userDetails);
 }
