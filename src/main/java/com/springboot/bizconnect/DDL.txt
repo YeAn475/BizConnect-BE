@@ -120,17 +120,6 @@ create table bizconnect.inquiry_category
 )
     collate = utf8mb4_uca1400_ai_ci;
 
-create table bizconnect.chatroom
-(
-    chatroom_no int auto_increment
-        primary key,
-    name        varchar(255)                                                    not null,
-    created_at  datetime                            default current_timestamp() not null,
-    status      enum ('ACTIVE', 'CLOSE', 'DELETED') default 'ACTIVE'            not null,
-    type        varchar(10)                         default 'GROUP'             not null
-)
-    collate = utf8mb4_uca1400_ai_ci;
-
 create table bizconnect.company_request
 (
     company_request_no int auto_increment
@@ -421,6 +410,26 @@ create index idx_alarm_sender_user
 
 create index idx_alarm_type
     on bizconnect.alarm (alarm_type);
+
+-- chatroom: user 참조 (방 생성자, Chatroom 엔티티의 userNo)
+-- chat_join, message 가 chatroom 을 참조하므로 그보다 먼저 만들어야 함
+create table bizconnect.chatroom
+(
+    chatroom_no int auto_increment
+        primary key,
+    user_no     int                                                             not null,
+    name        varchar(255)                                                    not null,
+    created_at  datetime                            default current_timestamp() not null,
+    status      enum ('ACTIVE', 'CLOSE', 'DELETED') default 'ACTIVE'            not null,
+    type        varchar(10)                         default 'GROUP'             not null,
+    constraint FK_chatroom_user
+        foreign key (user_no) references bizconnect.user (user_no)
+            on update cascade
+)
+    collate = utf8mb4_uca1400_ai_ci;
+
+create index idx_chatroom_user
+    on bizconnect.chatroom (user_no);
 
 -- chat_join: user, chatroom 참조
 create table bizconnect.chat_join
@@ -791,4 +800,5 @@ insert into bizconnect.user (role_no, position_no, user_status_no, company_no, n
 select 3, 1, 1, null, '운영관리자', 'admin',
        '$2a$10$A1tYdiaM9P/DROoAdaCOZeSpRDF6ZgoKJq2g2IuEHA622zKqnjiLe',
        '000-0000-0000', '-'
+from dual
 where not exists (select 1 from bizconnect.user where email = 'admin');

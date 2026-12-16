@@ -1,0 +1,15 @@
+[mariadb]
+# 문자셋: DDL 의 collate 와 맞춤
+character-set-server = utf8mb4
+collation-server     = utf8mb4_uca1400_ai_ci
+
+# 시간대: 한국 시간 (created_at 등 current_timestamp() 기준)
+default-time-zone = '+09:00'
+
+# 로그 (서버의 ~/bizconnect/mariadb/logs)
+log_error           = /var/log/mysql/error.log
+slow_query_log      = 1
+slow_query_log_file = /var/log/mysql/slow.log
+long_query_time     = 2
+
+max_connections = 200

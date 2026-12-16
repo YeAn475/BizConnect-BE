@@ -1,0 +1,14 @@
+# 이미지에 들어가면 안 되는 것
+.git
+.gradle
+build
+out
+bin
+.idea
+*.iml
+logs
+deploy
+Jenkinsfile
+
+# 로컬 개발용 비밀값 (DB 비밀번호, 키 등) → 절대 이미지에 넣지 않음
+src/main/resources/application-dev.properties
