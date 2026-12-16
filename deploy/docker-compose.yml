@@ -1,0 +1,120 @@
+# ============================================================
+# BizConnect 전체 구성 (서버의 ~/bizconnect 에서 실행)
+#
+#   frontend (Nginx :80)  ── /      → React 화면
+#                          ├─ /api  → backend:8301
+#                          └─ /ws   → backend:8301 (웹소켓)
+#   backend  (Spring Boot) → mariadb:3306, redis:6379
+#
+# 외부에 열리는 포트는 frontend(80) 하나뿐입니다.
+# MariaDB 는 관리용으로 서버 안(127.0.0.1:13306)에서만 접속 가능합니다.
+# 비밀값은 같은 폴더의 .env 에서 읽습니다.
+# ============================================================
+name: bizconnect
+
+# 컨테이너 콘솔 로그(docker logs)가 디스크를 채우지 않도록 10MB x 3개까지만 보관
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  mariadb:
+    image: mariadb:11.8
+    container_name: bizconnect-mariadb
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD 를 .env 에 설정하세요}
+      MARIADB_DATABASE: bizconnect
+      MARIADB_USER: ${DB_USERNAME:?DB_USERNAME 를 .env 에 설정하세요}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD 를 .env 에 설정하세요}
+    volumes:
+      - ${BIZ_HOME}/mariadb/data:/var/lib/mysql                     # DB 데이터 (컨테이너를 지워도 유지)
+      - ${BIZ_HOME}/mariadb/logs:/var/log/mysql                     # error.log, slow.log
+      - ${BIZ_HOME}/mariadb/conf.d:/etc/mysql/conf.d:ro             # 문자셋, 로그 설정
+      - ${BIZ_HOME}/mariadb/init:/docker-entrypoint-initdb.d:ro     # DDL (data 가 비어 있을 때 한 번만 실행)
+    ports:
+      - "127.0.0.1:${DB_EXPOSE_PORT:-13306}:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging: *default-logging
+    networks: [bizconnect]
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: bizconnect-redis
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD 를 .env 에 설정하세요}"]
+    environment:
+      TZ: Asia/Seoul
+      REDISCLI_AUTH: ${REDIS_PASSWORD}          # 컨테이너 안에서 redis-cli 쓸 때 자동 인증
+    volumes:
+      - ${BIZ_HOME}/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ${BIZ_HOME}/redis/data:/data            # AOF 데이터 (재시작해도 토큰 유지)
+      - ${BIZ_HOME}/redis/logs:/var/log/redis   # redis.log
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: *default-logging
+    networks: [bizconnect]
+
+  backend:
+    image: bizconnect-be:${BE_TAG:-latest}
+    container_name: bizconnect-backend
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      SPRING_PROFILE: prod
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx1g}
+      DB_HOST: mariadb
+      DB_PORT: 3306
+      DB_NAME: bizconnect
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET 를 .env 에 설정하세요}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      EMAIL_VERIFICATION_ENABLED: ${EMAIL_VERIFICATION_ENABLED:-true}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    volumes:
+      - ${BIZ_HOME}/back/logs:/app/logs         # app.log, error.log
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+    networks: [bizconnect]
+
+  frontend:
+    image: bizconnect-fe:${FE_TAG:-latest}
+    container_name: bizconnect-frontend
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ${BIZ_HOME}/front/logs:/var/log/nginx   # access.log, error.log
+    depends_on:
+      - backend
+    logging: *default-logging
+    networks: [bizconnect]
+
+networks:
+  bizconnect:
+    name: bizconnect

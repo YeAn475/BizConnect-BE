@@ -35,3 +35,13 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Application Properties ###
+application-dev.properties
+**/application-dev.properties
+
+### Deploy ###
+# 운영 비밀값 (서버의 ~/bizconnect/.env 에만 둠)
+.env
+deploy/.env
+logs/
