@@ -1,0 +1,38 @@
+# ============================================================
+# Jenkins (서버의 ~/bizconnect/docker/jenkins 에서 실행)
+#   cd ~/bizconnect/docker/jenkins && docker compose up -d --build
+#
+# - 화면: http://localhost:9090 (서버 PC 에서만 접속, 외부에는 열지 않음)
+# - 데이터: ~/bizconnect/docker/jenkins/home
+# - 로그:   ~/bizconnect/logs/jenkins/jenkins.log
+# - 서버의 Docker 를 공유하므로 Jenkins 가 만든 이미지로 바로 배포됨
+# ============================================================
+name: bizconnect-ci
+
+services:
+  jenkins:
+    build: .
+    image: bizconnect-jenkins:latest
+    container_name: bizconnect-jenkins
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      JAVA_OPTS: -Duser.timezone=Asia/Seoul -Xmx1g
+      JENKINS_OPTS: --logfile=/var/log/jenkins/jenkins.log
+      BIZ_HOME: ${BIZ_HOME}           # Jenkinsfile 이 배포 폴더(${BIZ_HOME}/docker)를 찾을 때 사용
+    ports:
+      - "127.0.0.1:9090:8080"
+    # 서버 docker 그룹(gid) 권한으로 docker.sock 사용 (setup.sh 가 .env 에 DOCKER_GID 기록)
+    group_add:
+      - "${DOCKER_GID:-106}"
+    volumes:
+      - ./home:/var/jenkins_home
+      - ${BIZ_HOME}/logs/jenkins:/var/log/jenkins
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 배포용 docker-compose.yml, .env 를 서버와 같은 경로로 읽기 (읽기 전용)
+      - ${BIZ_HOME}/docker:${BIZ_HOME}/docker:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

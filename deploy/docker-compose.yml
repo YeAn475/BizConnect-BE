@@ -118,6 +118,24 @@ services:
     logging: *default-logging
     networks: [bizconnect]
 
+  # 외부 접속: Cloudflare Tunnel (공유기 포트포워딩 없이 HTTPS 주소 제공)
+  #  - 기본(.env 에 아무것도 안 넣음): 임시 주소 *.trycloudflare.com (재시작마다 바뀜)
+  #      주소 확인: docker logs bizconnect-tunnel 2>&1 | grep trycloudflare
+  #  - 도메인 연결 후: .env 에 CLOUDFLARE_TUNNEL_TOKEN=토큰, CLOUDFLARE_TUNNEL_ARGS=run
+  #      → 대시보드에 등록한 고정 주소(www.도메인)
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: bizconnect-tunnel
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Seoul
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    command: tunnel --no-autoupdate ${CLOUDFLARE_TUNNEL_ARGS:---url http://frontend:80}
+    depends_on:
+      - frontend
+    logging: *default-logging
+    networks: [bizconnect]
+
 networks:
   bizconnect:
     name: bizconnect

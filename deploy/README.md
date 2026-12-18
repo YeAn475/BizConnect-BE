@@ -56,6 +56,39 @@ docker compose ps              # 4개 모두 Up, mariadb/redis 는 (healthy)
 브라우저에서 `http://<서버IP>` 로 접속합니다.
 처음 실행할 때 MariaDB 가 DDL 을 실행하므로 backend 가 뜨기까지 20~30초 걸립니다.
 
+## 외부 접속 주소 (Cloudflare Tunnel)
+
+공유기 포트포워딩 없이 `tunnel` 컨테이너가 HTTPS 주소를 만들어 줍니다.
+
+```bash
+docker logs bizconnect-tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1
+```
+
+임시 주소는 tunnel 컨테이너가 재시작될 때마다 바뀝니다.
+도메인을 연결하면 `.env` 에 `CLOUDFLARE_TUNNEL_TOKEN=토큰`, `CLOUDFLARE_TUNNEL_ARGS=run` 을 넣고
+`docker compose up -d tunnel` 하면 고정 주소로 바뀝니다.
+
+## 자동 배포 (Jenkins)
+
+`main` 에 push 하면 Jenkins 가 2분 안에 감지해서 이미지 빌드 → 컨테이너 교체 → 기동 확인까지 합니다.
+(GitHub 가 서버로 접속할 수 없는 네트워크라 webhook 대신 2분마다 확인)
+
+```bash
+# Jenkins 실행 (처음 한 번)
+cd ~/bizconnect/docker/jenkins && docker compose up -d --build
+cat ~/bizconnect/docker/jenkins/home/secrets/initialAdminPassword   # 첫 로그인 비밀번호
+```
+
+1. 서버 PC 브라우저에서 `http://localhost:9090` → 위 비밀번호 입력 → 추천 플러그인 설치 → 관리자 계정 생성
+2. Jenkins 관리 → Credentials → GitHub 아이디 + 토큰(Contents: Read-only) 등록
+3. 새 Item → Pipeline → 이름 `bizconnect-backend`
+   - Pipeline script from SCM → Git → `https://github.com/YeAn475/BizConnect-BE.git`, Credentials 선택, 브랜치 `*/main`
+   - 저장 후 **지금 빌드** 한 번 실행 (이후부터 2분마다 자동 확인)
+4. 같은 방법으로 `bizconnect-frontend` (`BizConnect-FE.git`)
+
+Jenkins 로그: `~/bizconnect/logs/jenkins/jenkins.log`, 빌드별 로그는 Jenkins 화면에서 확인.
+이전 버전으로 되돌리기: `docker tag bizconnect-be:<빌드번호> bizconnect-be:latest && docker compose up -d --no-deps --force-recreate backend`
+
 ## 코드가 바뀌었을 때 (수동 배포)
 
 ```bash

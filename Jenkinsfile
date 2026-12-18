@@ -1,93 +1,71 @@
+// ============================================================
+// BizConnect 백엔드 자동 배포
+//   main 에 push → (2분 이내) 이미지 빌드 → backend 컨테이너 교체 → 기동 확인
+// 비밀값은 서버의 ~/bizconnect/docker/.env 에만 있고, 이 파일에는 넣지 않음
+// ============================================================
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    // GitHub 가 서버에 접속할 수 없는 환경이라 webhook 대신 2분마다 새 커밋 확인
+    triggers {
+        pollSCM('H/2 * * * *')
+    }
+
     environment {
-        DOCKER_IMAGE = "bizconnect"
-        DOCKER_TAG = "${BUILD_NUMBER}"
-        CONTAINER_NAME = "bizconnect-app"
+        IMAGE      = 'bizconnect-be'
+        SERVICE    = 'backend'
+        CONTAINER  = 'bizconnect-backend'
+        DEPLOY_DIR = "${env.BIZ_HOME}/docker"
     }
 
     stages {
-        stage('Checkout') {
+        stage('Build image') {
             steps {
-                echo '=== Checking out code ==='
-                checkout scm
-            }
-        }
-
-        stage('Build') {
-            steps {
-                echo '=== Building with Gradle ==='
-                sh 'chmod +x gradlew'
-                sh './gradlew clean build -x test'
-            }
-        }
-
-        stage('Docker Build') {
-            steps {
-                echo '=== Building Docker image ==='
-                sh """
-                    docker build -t ${DOCKER_IMAGE}:${DOCKER_TAG} .
-                    docker tag ${DOCKER_IMAGE}:${DOCKER_TAG} ${DOCKER_IMAGE}:latest
-                """
+                sh 'docker build -t $IMAGE:$BUILD_NUMBER -t $IMAGE:latest .'
             }
         }
 
         stage('Deploy') {
             steps {
-                echo '=== Deploying application ==='
-                sh """
-                    # 기존 컨테이너 중지 및 제거
-                    docker stop ${CONTAINER_NAME} || true
-                    docker rm ${CONTAINER_NAME} || true
-
-                    # 새 컨테이너 실행
-                    docker run -d \
-                      --name ${CONTAINER_NAME} \
-                      --network bizconnect_bizconnect-network \
-                      -e SPRING_PROFILE=prod \
-                      -e SERVER_PORT=8301 \
-                      -e DB_HOST=mariadb \
-                      -e DB_PORT=3306 \
-                      -e DB_NAME=bizconnect \
-                      -e DB_USERNAME=lsh \
-                      -e DB_PASSWORD=lsh \
-                      -p 80:8301 \
-                      ${DOCKER_IMAGE}:latest
-                """
+                // backend 만 새 이미지로 교체 (DB, Redis, frontend 는 그대로)
+                sh 'docker compose --project-directory "$DEPLOY_DIR" up -d --no-deps --force-recreate $SERVICE'
             }
         }
 
-        stage('Health Check') {
+        stage('Health check') {
             steps {
-                echo '=== Checking application health ==='
-                sh """
-                    echo 'Waiting 20 seconds...'
-                    sleep 20
-
-                    echo 'Checking if container is running...'
-                    docker ps | grep ${CONTAINER_NAME}
-
-                    echo 'Checking container logs...'
-                    docker logs ${CONTAINER_NAME} --tail=10
-
-                    echo 'Deployment complete!'
-                """
+                sh '''
+                    for i in $(seq 1 40); do
+                      if docker logs $CONTAINER 2>&1 | grep -q "Started BizConnectApplication"; then
+                        echo "backend 기동 확인 (약 $((i*3))초)"; exit 0
+                      fi
+                      if [ "$(docker inspect -f '{{.State.Status}}' $CONTAINER)" != "running" ]; then
+                        echo "backend 컨테이너가 종료됨"; break
+                      fi
+                      sleep 3
+                    done
+                    echo "=== backend 로그 (마지막 80줄) ==="
+                    docker logs --tail 80 $CONTAINER 2>&1
+                    exit 1
+                '''
             }
         }
     }
 
     post {
-        success {
-            echo 'Deployment successful!'
-        }
-        failure {
-            echo 'Deployment failed!'
-            sh 'docker logs ${CONTAINER_NAME} || true'
-        }
         always {
-            echo '=== Cleaning up old images ==='
-            sh 'docker image prune -f'
+            // 빌드 번호 이미지는 최근 3개만 남김 (되돌릴 때 사용)
+            sh '''
+                docker images $IMAGE --format '{{.Tag}}' | grep -E '^[0-9]+$' | sort -rn | tail -n +4 \
+                  | xargs -r -I{} docker rmi $IMAGE:{} >/dev/null 2>&1 || true
+                docker image prune -f >/dev/null 2>&1 || true
+            '''
         }
     }
 }
